@@ -79,6 +79,8 @@ def run_control(run, seed=20261220):
     )
     jobs = {j["papers"][0]: j for j in manifest["jobs"] if j["single"]}
     for paper in manifest["papers"]:
+        if paper["id"] not in jobs and paper.get("field_checks"):
+            continue  # 纯学科专项没有参与随机数筛查
         # 仅复用固定的原件范围，不读取原候选坐标、种子、公式、参数或例外。
         sources = paper["files"] + paper.get("figures", [])
         if any("error" in f or sha(f["path"]) != f["sha256"] for f in sources):

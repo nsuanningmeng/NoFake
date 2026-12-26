@@ -76,10 +76,19 @@ class LocalChecks(unittest.TestCase):
             prepare.export_batch(papers, self.out)
 
     def test_field_and_category(self):
-        for field, kind in [("生命科学", "图像复用"), ("计算研究", "核心错误"), ("其他研究", "核心错误")]:
+        for field, kind in [("生命科学", "图像复用"), ("计算研究", "核心错误"), ("其他研究", "核心错误"),
+                            ("工科", "核心错误"), ("理科", "原始数据"), ("社会科学", "核心错误")]:
             with self.subTest(field=field, kind=kind):
                 self.save(self.text.replace("领域 生命科学", "领域 " + field).replace("原始数据", kind))
                 self.assertEqual(prepare.read_paper(self.draft).doi, "10.0000/fiction")
+
+    def test_citation_requires_context(self):
+        text = self.text.replace("领域 生命科学", "领域 人文").replace("原始数据", "引文与出处")
+        self.save(text)
+        self.assertTrue(any("上下文" in note for note in prepare.read_paper(self.draft).warnings))
+        self.save(text.replace(self.en, "This is plagiarism."))
+        with self.assertRaisesRegex(ValueError, "指控性"):
+            prepare.read_paper(self.draft)
 
     def test_exclude_weak_or_broken_drafts(self):
         variants = [

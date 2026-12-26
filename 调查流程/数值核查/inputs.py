@@ -60,7 +60,8 @@ def engine():
              "repeats", "controls", "sensitivity", "verify")
     hashes = {name: sha(Path(__file__).with_name(name + ".py")) for name in files}
     here = Path(__file__).parent
-    for file in sorted([*here.glob("rng_*.py"), *here.glob("audit_*.py"), *(here/"rng_ref").rglob("*.py")]):
+    for file in sorted([*here.glob("rng_*.py"), *here.glob("audit_*.py"), *here.glob("field_*.py"),
+                        *(here/"rng_ref").rglob("*.py")]):
         hashes[file.relative_to(here).as_posix()] = sha(file)
     return dict(python=platform.python_version(), packages=packages, code=hashes)
 
@@ -157,7 +158,7 @@ def plan(path):
         raise ValueError("reverse 与 sorted_values 须为布尔值")
     papers = {}
     for entry in config["papers"]:
-        _check(entry, "id doi files summary gaps figures audit")
+        _check(entry, "id doi files summary gaps figures audit disciplines field_checks")
         pid = entry["id"]
         if not isinstance(pid, str) or not pid.strip() or pid.strip().casefold() in papers:
             raise ValueError(f"论文 ID 为空或重复 {pid}")
@@ -166,6 +167,9 @@ def plan(path):
         if not isinstance(files, list) or not isinstance(gaps, list) or not all(isinstance(s, str) for s in gaps):
             raise ValueError(f"{pid} 的 files 和 gaps 都应为列表")
         paper = dict(id=pid.strip(), doi=entry.get("doi", ""), gaps=gaps)
+        if "disciplines" in entry or "field_checks" in entry:
+            from field_review import prepare
+            paper.update(prepare(entry, path.parent))
         if "audit" in entry:
             audit = entry["audit"]
             _check(audit, "panels checks exclusions figure_note")
@@ -201,7 +205,10 @@ def plan(path):
         papers[pid.strip().casefold()] = paper
     if not papers:
         raise ValueError("至少登记一篇论文")
-    ids={p["id"] for p in papers.values()}
+    from field_review import needs_numeric, reconcile_sources
+    if any(p.get("field_checks") for p in papers.values()):
+        reconcile_sources(papers.values())
+    ids = {p["id"] for p in papers.values() if needs_numeric(p)}
     for paper in papers.values():
         for task in paper.get("audit",{}).get("checks",[]):
             refs=[task[k] for k in ("source","left","right","alternate_left","alternate_right") if k in task]
@@ -209,7 +216,8 @@ def plan(path):
                 refs.extend(task["sources"])
             target={str(r.get("paper",paper["id"])) for r in refs if isinstance(r,dict)}
             if target and (paper["id"] not in target or len(target)>2 or target-ids):
-                raise ValueError(f"登记核查须包含本篇，至多另引一篇在册论文 {paper['id']} {sorted(target)}")
+                raise ValueError(f"登记核查须包含本篇，至多另引一篇参与常规数值筛查的论文。"
+                                 f"请核对编号及 files 登记 {paper['id']} {sorted(target)}")
     return opt, [papers[k] for k in sorted(papers)]
 
 

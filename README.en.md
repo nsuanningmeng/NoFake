@@ -1,109 +1,87 @@
-![NoFake](docs/assets/cover.png)
+# NoFake v0.2.0 · Multidisciplinary research integrity review
 
-# NoFake v0.1.2
+[简体中文](README.md) · [Get started](#getting-started) · [Run a sample review](docs/guide.md#try-a-two-row-benchmark) · [Reviewer’s guide](docs/guide.md) · [Medical case study](#medical-case-study)
 
-**[简体中文](README.md)** · [How to use it](#how-do-i-use-it) · [Get started](#getting-started) · [Real-world findings](#what-it-finds-three-issues-in-a-landmark-nature-paper-on-ferroptosis) · [Setup instructions for agents](AGENTS.md#首次配置由-agent-完成)
+NoFake helps reviewers check a paper’s claims against the underlying tables, figures and texts. This fork of [LagouSage’s NoFake](https://github.com/LagouSage/NoFake) adds nine local checks across engineering, natural sciences, humanities and social sciences. The original medicine and life sciences workflow remains available. Existing manifests still work, and no additional dependencies are required.
 
-NoFake is an AI agent workflow for uncovering fraud in medical papers. Take a deep dive into **a single paper** or **go nuclear on a PI’s publication record**. Leave fraud nowhere to hide. NoFake automatically prepares the evidence for a report.
+| Field | What the local checks can establish |
+| --- | --- |
+| Engineering | Recalculate reported speedups from two timings (`speedup`) and compare adjacent timestamps with a stated interval (`sampling`). |
+| Natural sciences | Compare a sum of components with a total (`balance`) and check measurements against a specified linear calibration (`calibration`). |
+| Humanities | Locate a direct quotation in a supplied source (`quote`) and identify matching passages in two specified documents (`overlap`). |
+| Social sciences | Check category counts and percentages (`survey`), the feasibility of a single-item integer mean (`likert`), and the consistency of regression coefficients, standard errors, t statistics and optional two-sided p-values (`regression`). |
+| Medicine and life sciences | Run the existing source-table, figure and statistical checks, including within-paper and cross-paper comparisons. |
 
-**Use with caution!!!**
+**Choose checks by claim.** A study of a classroom experiment might need both a sensor timing check and a survey check. A historical study can use text checks alone. See the [English examples](docs/guide.md) and [full field-check reference in Chinese](调查流程/多学科核查.md).
 
-## Why I built NoFake
-
-Hi, I’m LagouSage (拉钩仙人).
-
-A while back I watched a video by 耿同学讲故事, and it really hit home. Across biology, basic medicine, and the wider life sciences here in China, academic fraud has become frustratingly routine—people chasing grants, prestigious titles, and publications by doctoring numbers, splicing blots, and fabricating entire tables. It poisons the culture and genuinely slows down everyone trying to do real science.
-
-More recently, seeing someone launch a fully automated fraud-detection platform got me thinking about what I could contribute as a medical student. In my spare time, I turned the hands-on methods I’d been using to check papers into NoFake—an automated review workflow built around **Codex** (and compatible with other AI coding agents that can run local commands).
-
-Because medicine is my own field, **medicine and the life sciences** are where NoFake hits hardest. If you work in another discipline, feel free to give it a shot—I won’t promise every check fits your data out of the box, but most of the numerical verification and image-matching logic carries right over.
-
-And I didn’t want a technical barrier getting in anyone’s way. Even if you have no idea where the download button is on GitHub, you just send your AI agent the link and let it handle the rest.
-
----
-
-## What can it check?
-
-The split of labor is simple: **local Python scripts handle the exact math and pixel crunching, while the AI agent reads the paper, inspects figures, and drives the investigation.** You don’t waste hours eyeballing spreadsheets, and you never rely on an LLM to do mental arithmetic.
-
-Two core strengths do most of the heavy lifting:
-
-### 1. Catching fabricated or doctored data
-
-When a paper publishes raw source tables (Excel, CSV, TSV, etc.), local scripts run exact cell-by-cell checks for common signs of data manipulation:
-
-- **Manual edits in spreadsheets:** columns shifted by a constant offset or multiplied by a fixed factor, copied blocks with a handful of tweaked cells, reversed or row-shifted reuse, and numbers stitched together across sheets or separate papers.
-- **Computer-generated readings:** matching suspicious “experimental” columns against reference random number streams from NumPy, R, MATLAB, Python, Stata, and Excel—plus scanning workbooks for leftover `RAND` / `RANDBETWEEN` formulas.
-
-### 2. Catching reused or altered images
-
-Covers microscopy, histology, immunofluorescence, Western blots, and flow cytometry panels across both main figures and supplements:
-
-- Uses feature registration and pixel-level comparison to flag reuse **within a single figure, across figures in the same paper, or across papers from the same lab**—even after cropping, rotation, flipping, scaling, or brightness/color tweaks.
-- Masks out axes, text labels, and repeated layout templates, then pulls every suspect patch back to the original full-resolution scan for verification.
-
-### Everything else it takes off your plate
-
-- **Gathering public files:** hand it a title, DOI, link, or PI name and it will track down whatever published PDF, high-res figures, source data, and supplementary tables are publicly accessible.
-- **Rechecking plots and statistics:** verifies means, SDs/SEMs, p-values, AUCs, and confusion matrices from source tables and vector figures—and checks for swapped legend labels or significance claims that flip when a couple of points change.
-- **Packaging clean evidence:** once a finding checks out, the agent writes up a full report, annotates the exact cells in a copy of the Excel workbook, and prepares bilingual posters only for findings selected for public comment with matching, copy-ready PubPeer drafts—all saved locally.
-
----
+Local scripts compute the comparisons you register. A reviewer or a coding agent such as Codex identifies the source material, verifies units and editions, and checks possible explanations. A mismatch can point to transcription, rounding, version changes or a substantive error. Establishing intent requires separate evidence.
 
 ## How do I use it?
 
-Once NoFake is set up, just talk to your agent. Most people use it in one of three ways:
+After setup, give your agent a DOI, title, link or local folder. Specify the claim you want checked and the material it may use.
 
-### 1. Check a single paper
+- **Engineering or natural sciences** — “Check the reported speedups against the timing logs. Verify that the workload and timing boundaries match, then compare each sampling interval with the stated setting.”
+- **Humanities** — “Verify the direct quotations against the supplied edition. Record the printed page and PDF page separately, and flag missing pages or unreadable scans.”
+- **Social sciences** — “Check Table 2 against the declared sample size. Identify weighted or multiple-response questions before comparing percentages.”
+- **Medicine and life sciences** — “Map each figure to the underlying measurements. Check for shared controls and compare suspected image overlaps with the original scans.”
 
-Give it a DOI, title, or link (or drop in the PDF and supplements yourself if the article is paywalled):
-
-> Check this paper `[DOI, title, or link]`. Gather the paper and any publicly available supplements, focusing on reused images and suspicious source data. Write an English report and generate bilingual evidence posters and draft PubPeer comments only for verified findings that affect a key result.
-
-### 2. Audit a PI or research group
-
-Some patterns only jump out when you line up several papers from the same lab side by side:
-
-> Follow AGENTS.md to confirm the identity of `[PI name and institution]`. Select their key papers from recent years and review them in batches—check each paper individually first, then cross-check images and source data across papers.
-
-### 3. Pre-check your own unpublished manuscript
-
-Want to catch accidental figure mix-ups or spreadsheet errors before submitting a paper (or privately audit local files)? Put each paper’s files in its own subfolder under `workspace/inbox/` and send:
-
-> Follow AGENTS.md to review the unpublished material in `workspace/inbox/`. Use only the local files I provided and don’t share them externally. Check all figures, source tables, and statistics, and list any errors, duplication, or calculations that don’t add up.
-
----
+For a group review, identify the authors and institutions, pin down the publication versions, and document shared sources before comparing papers. For private material, use one folder per paper under `workspace/inbox/` and [check your agent’s data handling](#evidence-and-privacy).
 
 ## Getting started
 
-If you use **Codex** (or another AI assistant like Claude Code or Cursor that can access the web and run local commands), **you don’t need to download a ZIP or install Python or Git beforehand.** Just send it this prompt with the repository link:
+Ask an agent that can run local commands to install this fork.
 
 ```text
-Please fully install and configure this medical paper review project on my computer.
-https://github.com/LagouSage/NoFake
+Please install and configure this research integrity review project.
+Run the standard demo and the multidisciplinary demo.
+https://github.com/nsuanningmeng/NoFake
 ```
 
-Your agent will download the repo, set up an isolated Python environment inside the folder, install dependencies, and run the built-in test demo. First-time setup needs internet access, and your agent may ask permission to download files or run commands. Once it tells you where NoFake is installed and confirms the demo passed, you can start handing it papers right away.
+Or clone the fork and run the setup script from the project root.
 
-<details>
-<summary><strong>Prefer to install it yourself?</strong> · Windows, macOS, and Linux scripts</summary>
-
-After downloading the repository, run one command from the project root:
+```sh
+git clone https://github.com/nsuanningmeng/NoFake.git
+cd NoFake
+```
 
 | Platform | Command |
 | --- | --- |
 | Windows PowerShell | `powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\setup.ps1` |
 | macOS or Linux | `sh scripts/setup.sh` |
 
-The [Windows](scripts/setup.ps1) and [Unix](scripts/setup.sh) setup scripts look for an existing Python 3.13 to create an isolated `.venv`. If none is found, they download and SHA-256-verify [uv](https://docs.astral.sh/uv/guides/install-python/), place a private Python 3.13 under `workspace/.runtime/`, and install the nine pinned dependencies from [requirements.txt](调查流程/数值核查/requirements.txt). No admin privileges and no changes to your system `PATH` are needed. For optional integrations (R, Excel, `.sav` files), see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+The [Windows](scripts/setup.ps1) and [Unix](scripts/setup.sh) scripts create an isolated `.venv` with Python 3.13. If necessary they download and verify [uv](https://docs.astral.sh/uv/guides/install-python/) and install a private Python under `workspace/.runtime/`. Setup installs [nine pinned dependencies](调查流程/数值核查/requirements.txt) and runs the [standard synthetic demo](docs/demo.md). Look for `PASS` and `NoFake ready`. Setup requires internet access on first use and leaves the system `PATH` unchanged.
 
-First-time setup runs a built-in synthetic demo automatically. Look for `PASS`, then open `workspace/demo/README.md` and `rng/逐点核对.html` to inspect the sample output. Re-running setup checks the environment without touching your notes and skips the demo if it already succeeded; set `NOFAKE_OFFLINE=1` to verify an existing setup offline, or run `python -B -X utf8 nofake.py demo` anytime to generate a fresh demo copy in a new directory.
+### Try the new checks
 
-If a download fails (GitHub Releases or PyPI unreachable; macOS/Linux also require `curl`, `openssl`, and `tar`), fix the connection and rerun setup—or simply paste the error to your agent. If setup flags a damaged or unfamiliar `.venv`, leave it intact and try a clean folder instead.
+From the project root, run these commands in PowerShell. On macOS or Linux substitute `.venv/bin/python` for `.\.venv\Scripts\python.exe`.
+
+```powershell
+.\.venv\Scripts\python.exe -B -X utf8 nofake.py fields
+.\.venv\Scripts\python.exe -B -X utf8 nofake.py demo --fields
+```
+
+The first command lists the fields and methods. The second runs synthetic examples and prints the output path. Open `学科复核.md` for a review by paper and `fields.json` for the source details, parameters, results and coverage gaps. Report text is in Chinese.
+
+### Check your own files
+
+Start with the [two-row example](docs/guide.md#try-a-two-row-benchmark). In each paper’s manifest entry, use `field_checks` to specify the source files and comparisons. Optional `disciplines` labels add review guidance. A label alone does not select any checks.
+
+```powershell
+.\.venv\Scripts\python.exe -B -X utf8 nofake.py scan workspace/manifest.json --out workspace/results
+```
+
+Open the new `run-…/核查总览.md` index. Exit code `2` with a new index means the scan finished with coverage gaps. Check the terminal message if there is no new index. A completed run can still contain findings that need review.
+
+For conventional numerical screening, keep using `files`, `figures`, `summary` and `audit`. To draft a file inventory from one folder per paper, run `.\.venv\Scripts\python.exe -B -X utf8 调查流程/数值核查/batch.py workspace/manifest.json --init workspace/inbox` before creating a manifest. Check the ranges and units, then add any field-specific rules by hand. See the [reviewer’s guide](docs/guide.md#setting-up-a-manifest) for details.
+
+<details>
+<summary>Manual setup and troubleshooting</summary>
+
+First-time downloads use GitHub Releases and PyPI. On macOS and Linux the bootstrap script also needs `curl`, `openssl` and `tar`. If a download fails, check connectivity and rerun setup. Keep any existing environment and case files intact. Set `NOFAKE_OFFLINE=1` to verify a configured installation offline.
 
 ### Manual setup
 
-If you already have Python 3.13 with `venv` and `pip` and want to wire it up manually in a fresh folder:
+If Python 3.13 with `venv` and `pip` is already available, use a fresh project folder and run the commands for your platform.
 
 **Windows PowerShell**
 
@@ -123,38 +101,19 @@ python3.13 -m venv .venv
 .venv/bin/python -B -X utf8 nofake.py demo
 ```
 
-Once installed, the local tools and demo run completely offline.
+Once installed, scans and demos work offline. See the [optional integrations](THIRD_PARTY_NOTICES.md) for R, Excel and SAV files.
 
 </details>
 
-<details>
-<summary><strong>Command-line screening</strong> · Run the numerical scanner without an agent</summary>
+## Medical case study
 
-Replace `python` below with `.\.venv\Scripts\python.exe` on Windows or `.venv/bin/python` on macOS/Linux. The setup script already initializes `workspace/`; if you installed manually, run `nofake.py init` first (safe to rerun—it won’t overwrite existing notes).
-
-Drop one subfolder per paper into `workspace/inbox/`, generate a draft manifest, review its sheets, units, ranges, and sample keys, then launch the scan:
-
-```sh
-python -B -X utf8 nofake.py init
-python -B -X utf8 调查流程/数值核查/batch.py workspace/manifest.json --init workspace/inbox
-python -B -X utf8 nofake.py scan workspace/manifest.json --out workspace/results
-```
-
-The CLI scanner works strictly on local files listed in the manifest (it doesn’t fetch papers by DOI). Each run creates a fresh `run-…/核查总览.md` index alongside `专项复核.md` (figure and targeted checks) and `随机数复核.md` (RNG checks). Exit code `2` **with a new index** means the scan finished with coverage gaps or missing inputs to inspect; if no new index appeared, check the terminal error first. Pass `--fresh` to ignore cached jobs and recompute from scratch. See [docs/guide.md](docs/guide.md) for input formats and limits.
-
-</details>
-
----
-
-## What it finds: three issues in a landmark Nature paper on ferroptosis
-
-Rather than walking through toy spreadsheets, here is what NoFake actually turned up in [Bersuker et al.’s 2019 *Nature* paper on FSP1 and ferroptosis](https://www.nature.com/articles/s41586-019-1705-2). Below are three of the generated evidence posters paired with shortened PubPeer drafts—click any image to inspect the full resolution.
+The following three examples, posters and draft questions come from [LagouSage’s original NoFake project](https://github.com/LagouSage/NoFake). They describe the upstream author’s review of [Bersuker et al.’s 2019 *Nature* paper on FSP1 and ferroptosis](https://www.nature.com/articles/s41586-019-1705-2). This fork has retained them for illustration. Check the original materials, corrections and any author responses before relying on them.
 
 ### 1. Two different lung cancer cell lines, 975 identical readings
 
-Hand NoFake the Fig. 4 source workbook and it immediately flags a massive duplicate block: the H460 Cas9 control in Fig. 4d and the H1703 empty-vector control in Fig. 4e come from **two different lung cancer cell lines**, and **12 of the 13 dose labels don’t even match**—yet across all 13 doses, 3 wells, and 25 time points, all **975 readings are identical down to the last digit**.
+The upstream review reports matching readings for the H460 Cas9 control in Fig. 4d and the H1703 empty-vector control in Fig. 4e. The two blocks cover 13 doses, three wells and 25 time points. All 975 pairs matched, although 12 of the 13 dose labels differed.
 
-Take the blue and red boxes highlighted below: the left is labeled **250 nM RSL3** and the right **64 nM RSL3**, and all 75 pairs match verbatim. By contrast, comparing the treatment blocks directly beneath those controls in the same sheets yields 0 matches out of 975.
+The highlighted blocks show 250 nM RSL3 on the left and 64 nM RSL3 on the right. The reviewer found 75 matching pairs there and zero matches among the 975 pairs in the treatment blocks directly below the controls.
 
 [![The H460 and H1703 control blocks in Fig. 4d and 4e match at all 975 positions despite different dose labels in 12 of 13 groups](docs/assets/fsp1-controls-en.png)](docs/assets/fsp1-controls-en.png)
 
@@ -164,7 +123,7 @@ Take the blue and red boxes highlighted below: the left is labeled **250 nM RSL3
 
 ### 2. Three significance stars on the plot, 34 identical rows in the spreadsheet
 
-In Extended Data Fig. 6a, a short bracket above the two `Cas9ctl` groups is marked with three asterisks (`***`). Yet when NoFake pulls up the published source sheet (`Fig E6a`), the DMSO group (`A3:A36`) and the RSL3-treated group (`C3:C36`) contain **the exact same 34 numbers in the exact same order**—both share a mean of `0.181620`, and recomputing the comparison from the published table gives `P = 1`. On top of that, the figure legend states 45 RSL3-treated cells, while the table only lists 34.
+The bracket above the two `Cas9ctl` groups in Extended Data Fig. 6a bears three asterisks (`***`). The upstream review reports that columns A and C of `Fig E6a` have 34 identical readings in order, a mean of `0.181620` in each group and a recalculated `P = 1`. The figure legend lists 45 treated cells.
 
 [![Extended Data Fig. 6a shows three stars above the two Cas9 groups. Columns A and C match in all 34 rows.](docs/assets/fsp1-cas9-en.png)](docs/assets/fsp1-cas9-en.png)
 
@@ -174,7 +133,7 @@ In Extended Data Fig. 6a, a short bracket above the two `Cas9ctl` groups is mark
 
 ### 3. Two different experimental conditions, one gel lane
 
-Here is what the image screening catches. Lower AP lane 4 in Fig. 2d is labeled `FSP1(G2A)–GFP`, while lower AP lane 1 in Extended Data Fig. 3c is labeled `FSP1–GFP` without emetine. Put the enlargements side by side and it isn’t just the main band near 37 kDa—both faint upper bands and the surrounding gel background line up tightly (`r = 0.9977` across registered pixels). Checking the uncropped scans on pages 2 and 3 of the supplement confirms that both lower panels come from the exact same lane, whereas their upper anti-FSP1 panels come from two adjacent, distinct lanes.
+The upstream reviewer compared lower AP lane 4 in Fig. 2d with lower AP lane 1 in Extended Data Fig. 3c. The registered regions shared the main band, two faint upper bands and background detail (`r = 0.9977`). The reviewer traced the lower panels to the same lane in the uncropped scans on pages 2 and 3 of the supplement, and the upper panels to two adjacent lanes.
 
 [![Lower AP lane 4 in Fig. 2d and lower AP lane 1 in Extended Data Fig. 3c share the band near 37 kDa and the surrounding background](docs/assets/fsp1-lane-en.png)](docs/assets/fsp1-lane-en.png)
 
@@ -186,21 +145,13 @@ Here is what the image screening catches. Lower AP lane 4 in Fig. 2d is labeled 
 
 ## Evidence and privacy
 
-- **Everything stays local, nothing gets posted automatically.** By default, NoFake keeps papers, unpublished drafts, outputs, and PubPeer comments inside `workspace/` (ignored by Git). It never posts online or pushes case files back to the repo. Note that cloud-hosted coding agents may still send file contents to their provider—before checking unpublished manuscripts, verify your provider’s training and retention settings, or use a local agent if the files cannot leave your machine.
-- **A match is a lead, not a verdict.** NoFake surfaces reproducible numerical patterns and exact image overlaps so you don’t miss them, but anomalies can have legitimate explanations—shared controls, unit conversions, disclosed simulations, or plotting jitter. Final interpretation always depends on the experimental design and the authors’ explanation.
+The scanner reads local inputs specified in your manifest. It does not fetch articles, search a plagiarism database or post findings. Keep papers, extracts, manifests and results in the Git-ignored `workspace/` directory. Output files can contain quotations, original measurements and file paths.
 
----
-
-## Latest update
-
-### v0.1.2 · 2026-12-25
-
-- Rewrote the introduction to highlight single-paper reviews, reviews of a PI’s publications and automatic preparation of evidence for reports.
-
----
+A cloud-hosted agent may send file contents to its provider. For confidential materials, verify that your workflow meets your data handling requirements before giving an agent access. Review the original sources and consider shared controls, standard language, disclosed simulations and unit conversions before reporting any finding.
 
 ## Project links and license
 
-- **Full review instructions for agents:** [`AGENTS.md`](AGENTS.md) · [Full review](调查流程/01_全面调查.md) · [Source data checks](调查流程/02_公开原始数据取证.md) · [Reporting standards](调查流程/交付标准.md)
-- **Further reading:** [Reviewer’s guide](docs/guide.md) · [Worked example](docs/demo.md)
-- **License:** Original code and documentation are released under the [MIT License](LICENSE). Bundled components and dependencies keep their own licenses—see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+- [Original project by LagouSage](https://github.com/LagouSage/NoFake) · [This fork](https://github.com/nsuanningmeng/NoFake)
+- [Agent instructions](AGENTS.md) · [Full review](调查流程/01_全面调查.md) · [Source data checks](调查流程/02_公开原始数据取证.md) · [Reporting standards](调查流程/交付标准.md)
+- [Reviewer’s guide](docs/guide.md) · [Worked example](docs/demo.md) · [Multidisciplinary checks in Chinese](调查流程/多学科核查.md)
+- The original NoFake code and documentation are copyright © 2026 LagouSage and distributed under the [MIT License](LICENSE). Bundled components and dependencies retain their [respective licenses](THIRD_PARTY_NOTICES.md).

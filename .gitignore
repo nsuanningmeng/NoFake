@@ -25,6 +25,7 @@
 /scripts/**
 !/scripts/__init__.py
 !/scripts/demo.py
+!/scripts/field_demo.py
 !/scripts/setup.ps1
 !/scripts/setup.sh
 /调查流程/**
@@ -37,6 +38,7 @@
 !/调查流程/01_全面调查.md
 !/调查流程/02_公开原始数据取证.md
 !/调查流程/交付标准.md
+!/调查流程/多学科核查.md
 !/调查流程/识别方法与合成示例.md
 !/调查流程/数值核查/
 !/调查流程/数值核查/*.py

@@ -1,4 +1,4 @@
-"""研究原表批量筛查。只读本地文件，按论文和论文对写出可恢复的工作底稿。"""
+"""原表与多学科核查。只读本地文件，按论文和论文对写出可恢复的工作底稿。"""
 from __future__ import annotations
 
 import argparse
@@ -17,6 +17,7 @@ from review import page, safe
 from screen import compare
 from summaries import check_file
 from audit_scope import Tracker, selection
+import field_review
 
 BASE_FILES = {"coverage.json", "hits.jsonl", "cells.jsonl.gz", "audit.jsonl"}
 RNG_FILES = {"rng_hits.jsonl", "rng_cells.jsonl.gz"}
@@ -241,17 +242,33 @@ def _worklist(report, folder, reused):
                 rng_gaps=len(report.get("rng",{}).get("gaps",[])))
 
 
-def _write_index(out, manifest, results):
+def _write_index(out, manifest, results, records):
     run_id = fingerprint(manifest)[:20]
     dest = Path(tempfile.mkdtemp(prefix=f"run-{run_id}-", dir=out))
-    save(dest / "run.json", dict(manifest, jobs=results))
-    n = len(manifest["papers"])
+    index = dict(manifest, jobs=results)
+    intro = []
+    n = sum(r["single"] for r in results)
+    if records:
+        info = field_review.write_report(dest, records)
+        index["field_summary"] = info
+        total = len(manifest["papers"])
+        intro = ["# 本轮多学科核查", "",
+                 f"清单共 {total} 篇，{n} 篇进入常规数值筛查，{total - n} 篇只执行学科专项。",
+                 f"[学科复核](学科复核.md) · 登记 {info['tasks']} 项检查，"
+                 f"{info['review']} 项有待核结果，缺口记录 {info['gaps']} 条。",
+                 "各项按明确登记的材料计算。未登记的文本组合不参与比较。", ""]
+        print(dest / "学科复核.md", flush=True)
+    save(dest / "run.json", index)
+    if not n:
+        intro.append("[清单、参数与版本](run.json)")
+        (dest / "核查总览.md").write_text("\n".join(intro) + "\n", encoding="utf-8")
+        return dest
     missing = sum(bool(r["gaps"]) for r in results)
     cross = [r for r in results if not r["single"]]
     comparable = sum(bool(r["checks"]) for r in cross)
     effective = sum(bool(r["effective"]) for r in cross)
     read = sum(r["single"] and bool(r["checks"]) for r in results)
-    lines = ["# 本轮原表筛查", "",
+    lines = intro + ["## 常规原表筛查" if intro else "# 本轮原表筛查", "",
              f"{n} 篇，{n * (n - 1) // 2} 个跨篇组合。含单篇在内有 {missing} 项任务需核对覆盖缺口。",
              f"读到表格区域的有 {read}/{n} 篇。跨篇中两端有区域的 {comparable} 对，"
              f"其中有达标数列对齐的 {effective} 对，另有 {len(cross)-comparable} 对缺至少一端区域。",
@@ -301,8 +318,9 @@ def run(path, out, *, fresh=False):
     env = engine()
     manifest = dict(engine=env, options=opt, papers=papers)
     results, materials = [], {}
-    singles = [(paper,) for paper in papers]
-    for inputs in singles + list(combinations(papers, 2)):
+    numeric = [paper for paper in papers if field_review.needs_numeric(paper)]
+    singles = [(paper,) for paper in numeric]
+    for inputs in singles + list(combinations(numeric, 2)):
         key = fingerprint([inputs, opt, env])[:24]
         cached = None if fresh else _cached(jobs, key)
         if cached:
@@ -338,10 +356,11 @@ def run(path, out, *, fresh=False):
               f"图表与数值专项 {sum(row['audit'].values())} 条含对照，覆盖缺口 {row['audit_gaps']}",
               f"随机数 {row['rng']}，公式 {row['formulas']}，专项缺口 {row['rng_gaps']}" if row["single"] else "",
               flush=True)
+    records = field_review.evaluate(papers, opt["max_cells"])
     # 输入运行中被改动时禁止用本轮结果，缓存随后按新文件身份重新计算。
     if (opt, papers) != plan(path) or env != engine():
         raise ValueError("运行中输入或程序发生变更。请核版后使用 --fresh 重跑")
-    dest = _write_index(out, manifest, results)
+    dest = _write_index(out, manifest, results, records)
     return dest, results
 
 
@@ -360,7 +379,8 @@ def main():
         parser.error("请提供 --out")
     dest, jobs = run(args.manifest, args.out, fresh=args.fresh)
     print(dest / "核查总览.md")
-    return 2 if any(j["gaps"] for j in jobs) else 0
+    index = json.loads((dest / "run.json").read_text(encoding="utf-8"))
+    return 2 if any(j["gaps"] for j in jobs) or index.get("field_summary", {}).get("gaps") else 0
 
 
 if __name__ == "__main__":

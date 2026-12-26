@@ -35,7 +35,9 @@ FIELDS = ["编号", "案卷", "DOI", "状态", "配图数", "PubPeer", "题名",
 TABLE = ["段落", "发现", "类别", "英文图", "中文图"]
 CATEGORIES = {"生命科学": {"原始数据", "图像复用"},
               "计算研究": {"原始数据", "图像复用", "核心错误"},
-              "其他研究": {"原始数据", "图像复用", "核心错误"}}
+              "其他研究": {"原始数据", "图像复用", "核心错误"},
+              **{field: {"原始数据", "图像复用", "核心错误", "引文与出处"}
+                 for field in ("工科", "理科", "人文", "社会科学")}}
 
 
 def doi_key(value):
@@ -121,9 +123,9 @@ def read_paper(file):
         raise ValueError("英文和中文正文须逐段对应，不能为空")
     if re.search(r"[\u3400-\u9fff]|!\[|file:|[A-Za-z]:\\|\.png\b|<!--|<img\b|^#", sections[2], re.I | re.M):
         raise ValueError("英文含有中文、标题、路径或插图标记，请移到正文外")
-    if re.search(r"\b(?:fraud(?:ulent)?|fabricat(?:e|ed|ion)|misconduct|falsifi(?:ed|cation))\b",
+    if re.search(r"\b(?:fraud(?:ulent)?|fabricat(?:e|ed|ion)|misconduct|falsifi(?:ed|cation)|plagiari\w*)\b",
                  sections[2], re.I):
-        raise ValueError("核对可能的指控性用语，只陈述可核实的记录或图像关系")
+        raise ValueError("核对可能的指控性用语，只陈述可核实的原件事实")
     rows = [[cell.strip() for cell in line.strip().strip("|").split("|")]
             for line in sections[6].strip().splitlines() if line.strip()]
     if len(rows) < 3 or rows[0] != TABLE or len(rows[1]) != 5 or not all(
@@ -156,6 +158,8 @@ def read_paper(file):
     if not all(figures):
         raise ValueError("存在没有对应证据图的段落")
     warnings = []
+    if any(kind == "引文与出处" for _, kind in facts.values()):
+        warnings.append("核对所引版本、页码、转引和上下文。重合或未检出本身不能证明引用不当")
     if len(en) > 1 or any(len(group) > 1 for group in figures):
         warnings.append("逐项确认额外段落或图片有独立信息")
     if any(len(p.split()) > 150 or p.count("?") > 1 for p in en):

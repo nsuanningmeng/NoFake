@@ -78,6 +78,10 @@ def execute(args: argparse.Namespace) -> int:
         return 0
     if args.command == "check":
         return check()
+    if args.command == "fields":
+        from field_review import catalog
+        catalog()
+        return 0
     if args.command == "test":
         if check():
             return 1
@@ -92,12 +96,12 @@ def execute(args: argparse.Namespace) -> int:
                 raise RuntimeError("Workbook verification failed") from exc
             if not sheets or sum(s["marked"] for s in sheets) != 32:
                 raise RuntimeError("Expected 32 annotated cells in the example workbook")
-        review = TOOLS.parent / "PubPeer"
-        result = subprocess.run([sys.executable, "-B", "-X", "utf8", "-m", "unittest",
-                                 "discover", "-s", str(review)])
-        if result.returncode:
-            return result.returncode
-        print("PASS · 环境、合成数据核查、Excel 标注与本地评论核对均已通过")
+        for folder, pattern in ((TOOLS.parent / "PubPeer", "test*.py"), (TOOLS, "test_field*.py")):
+            result = subprocess.run([sys.executable, "-B", "-X", "utf8", "-m", "unittest",
+                                     "discover", "-s", str(folder), "-p", pattern], cwd=ROOT)
+            if result.returncode:
+                return result.returncode
+        print("PASS · 环境、合成数据核查、Excel 标注、多学科专项与本地评论核对均已通过")
         return 0
     if args.command == "scan":
         interpreter = [sys.executable, "-B", "-X", "utf8"]
@@ -106,10 +110,13 @@ def execute(args: argparse.Namespace) -> int:
             cmd.append("--fresh")
         return subprocess.run(cmd).returncode
     if args.command == "demo":
-        from scripts.demo import run_demo
-
         base = init_workspace(args.workspace)
-        run_demo(base)
+        if args.fields:
+            from scripts.field_demo import run_field_demo
+            run_field_demo(base)
+        else:
+            from scripts.demo import run_demo
+            run_demo(base)
         return 0
     raise ValueError("Unknown command")
 
@@ -123,9 +130,12 @@ def main() -> int:
         part = sub.add_parser(name, help=help_text)
         part.add_argument("--workspace", type=Path, default=DEFAULT_WORK,
                           help="Local folder, defaults to workspace/ beside this script")
+        if name == "demo":
+            part.add_argument("--fields", action="store_true", help="Run the multidisciplinary examples")
+    sub.add_parser("fields", help="List disciplines and supported checks")
     sub.add_parser("check", help="Check versions and import the core packages")
     sub.add_parser("test", help="Check the environment and verify a synthetic review without using your files")
-    scan = sub.add_parser("scan", help="Run the full numerical workflow from a reviewed manifest")
+    scan = sub.add_parser("scan", help="Run numerical and field-specific checks from a reviewed manifest")
     scan.add_argument("manifest", type=Path)
     scan.add_argument("--out", type=Path, required=True)
     scan.add_argument("--fresh", action="store_true")
